@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Nim Game – Minimax Visualization</title>
+<style>
+body {
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(120deg, #89f7fe, #66a6ff);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+.container {
+    max-width: 1300px;
+    margin: 50px auto;
+    display: flex;
+    gap: 30px;
+}
+
+/* Left: reading zone */
+.reading-zone {
+    flex: 0 0 300px;
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.reading-zone h2 {
+    margin-top: 0;
+    text-align: center;
+}
+
+.section {
+    margin: 15px 0;
+    cursor: pointer;
+}
+
+.section-title {
+    font-weight: bold;
+    color: #4facfe;
+}
+
+.section-content {
+    display: none;
+    padding: 10px;
+    background: #f0f8ff;
+    border-radius: 8px;
+    margin-top: 5px;
+    font-size: 14px;
+}
+
+.section-content a {
+    color: #007bff;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* Right: game + tree container */
+.game-container {
+    flex: 1;
+    background: white;
+    border-radius: 14px;
+    padding: 30px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+}
+
+h1, h2 { text-align: center; color: #333; }
+.hint { text-align: center; color: #555; margin-bottom: 20px; }
+
+.game-tree-container {
+    display: flex;
+    gap: 30px;
+}
+
+.game-section { flex: 1; }
+.tree-section { flex: 1; max-height: 500px; overflow-y: auto; }
+
+.piles { display: flex; justify-content: space-around; align-items: flex-end; height: 260px; margin: 30px 0; }
+.pile {
+    width: 90px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #4facfe, #00f2fe);
+    position: relative;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+.pile:hover { transform: scale(1.05); }
+.pile.selected { outline: 4px solid #2ecc71; box-shadow: 0 0 15px rgba(46,204,113,0.8); }
+.pile.ai { background: linear-gradient(180deg, #ff416c, #ff4b2b); animation: pulse 0.6s ease; }
+@keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.pile.disabled { opacity: 0.4; cursor: not-allowed; }
+.pile-label { position: absolute; bottom: -30px; width: 100%; text-align: center; font-weight: bold; color: #333; }
+
+.controls { text-align: center; margin-top: 20px; }
+input { width: 90px; padding: 8px; margin: 0 10px; font-size: 14px; }
+button {
+    padding: 10px 22px; font-size: 15px; border: none; border-radius: 8px;
+    background: #4facfe; color: white; cursor: pointer; transition: background 0.2s;
+}
+button:hover { background: #00c6ff; }
+
+#status { text-align: center; margin-top: 25px; font-size: 18px; font-weight: bold; }
+
+#tree { max-height: 500px; overflow-y: auto; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+.tree-node { margin-left: 20px; padding-left: 10px; border-left: 2px solid #ccc; font-size: 13px; }
+.tree-node.max { color: #2c3e50; }
+.tree-node.min { color: #8e44ad; }
+.tree-node.pruned { color: red; text-decoration: line-through; }
+
+footer {
+    text-align: center;
+    padding: 15px 0;
+    margin-top: 20px;
+    border-top: 1px solid #ddd;
+    color: #555;
+    font-size: 14px;
+    grid-column: span 2;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Left: Reading Zone -->
+    <div class="reading-zone">
+        <h2>Reading Zone</h2>
+
+        <div class="section">
+            <div class="section-title">Game Theory and Minimax Algorithm</div>
+            <div class="section-content">
+                Minimax is a decision rule for minimizing the possible loss in a worst case scenario...
+                <br><a href="#">Read in detail</a>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Alpha Beta Pruning</div>
+            <div class="section-content">
+                Alpha-beta pruning is an optimization technique for minimax algorithm that eliminates branches...
+                <br><a href="#">Read in detail</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Game + Tree -->
+    <div class="game-container">
+        <h1>Nim Game</h1>
+        <h2>(Implementation of Minimax Algorithm and Alpha Beta Pruning)</h2>
+        <div class="hint">Click a pile → choose how many to remove → AI responds optimally</div>
+
+        <div class="game-tree-container">
+            <div class="game-section">
+                <h3>Game</h3>
+                <div class="piles" id="piles"></div>
+
+                <div class="controls">
+                    Remove:
+                    <input type="number" id="removeCount" min="1" value="1">
+                    <button onclick="humanMove()">Your Move</button>
+                    <button onclick="resetGame()">Reset</button>
+                </div>
+
+                <div id="status"></div>
+            </div>
+
+            <div class="tree-section">
+                <h3>AI Decision Tree</h3>
+                <div id="tree"></div>
+            </div>
+        </div>
+
+        <footer>
+            Developed and maintained by <strong>Tarun Barkoti</strong> &copy; 2025
+        </footer>
+    </div>
+</div>
+
+<script>
+let piles = generatePiles();
+let selectedPile = null;
+let lock = false;
+
+function generatePiles() {
+    return [Math.floor(Math.random()*5)+1, Math.floor(Math.random()*5)+1, Math.floor(Math.random()*5)+1];
+}
+
+function render(aiIndex = null) {
+    const container = document.getElementById("piles");
+    container.innerHTML = "";
+    const maxPile = Math.max(...piles, 1);
+
+    piles.forEach((count, i) => {
+        const pile = document.createElement("div");
+        pile.className = "pile";
+        if(count===0) pile.classList.add("disabled");
+        if(i===selectedPile) pile.classList.add("selected");
+        if(i===aiIndex) pile.classList.add("ai");
+        pile.style.height = (count/maxPile)*220 + "px";
+        pile.onclick = ()=>{ if(!lock && count>0){ selectedPile=i; render(); } };
+        const label = document.createElement("div");
+        label.className = "pile-label";
+        label.innerText = count;
+        pile.appendChild(label);
+        container.appendChild(pile);
+    });
+}
+
+function humanMove() {
+    if(lock) return;
+    const r = parseInt(document.getElementById("removeCount").value);
+    if(selectedPile===null || r<1 || r>piles[selectedPile]) { alert("Select valid pile & count"); return; }
+    piles[selectedPile]-=r;
+    selectedPile=null;
+    if(piles.every(p=>p===0)){ render(); document.getElementById("status").innerText="🎉 You win!"; return; }
+    lock=true; setTimeout(aiMove,500);
+}
+
+function aiMove() {
+    fetch("/move", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({piles})})
+    .then(res=>res.json())
+    .then(data=>{
+        piles[data.pile]-=data.remove;
+        render(data.pile);
+        const treeDiv = document.getElementById("tree");
+        treeDiv.innerHTML="";
+        renderTree(data.tree, treeDiv);
+        if(piles.every(p=>p===0)){ document.getElementById("status").innerText="🤖 AI wins!"; }
+        lock=false;
+    });
+}
+
+function resetGame() {
+    piles=generatePiles();
+    selectedPile=null;
+    document.getElementById("status").innerText="";
+    render();
+}
+
+render();
+
+function renderTree(node,parent){
+    const div=document.createElement("div");
+    div.className="tree-node "+(node.player==="MAX"?"max":"min")+(node.pruned?" pruned":"");
+    div.innerText=`${node.player==="MAX"?"AI":"Human"} → [${node.state.join(", ")}] → score ${node.score}`;
+
+    parent.appendChild(div);
+
+    if(node.children && node.children.length>0){
+        const btn=document.createElement("span");
+        btn.innerText=" ▼";
+        btn.style.cursor="pointer";
+        let visible=true;
+        btn.onclick=()=>{
+            visible=!visible;
+            div.querySelectorAll(":scope > .tree-node").forEach(c=>c.style.display=visible?"block":"none");
+            btn.innerText=visible?" ▼":" ▶";
+        };
+        div.appendChild(btn);
+
+        node.children.forEach(child=>renderTree(child,div));
+    }
+}
+
+// Toggle reading sections
+document.querySelectorAll('.section-title').forEach(title=>{
+    title.addEventListener('click', ()=>{
+        const content = title.nextElementSibling;
+        content.style.display = content.style.display === 'block' ? 'none' : 'block';
+    });
+});
+</script>
+</body>
+</html>
